@@ -1,0 +1,90 @@
+/*
+ * SPDX-FileCopyrightText: Copyright (c) 2026 Microchip Technology Inc.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * Runs the test on all TCC instances in one build: the common
+ * settings are taken from mchp_pwm_api_support.dtsi, included once per
+ * instance, and the test loops over the devices in pwm-test-devs.
+ *
+ * tcc0 must stay last: the support file disables &tcc0 on every inclusion
+ * and re-enables it only when tcc0 is the instance being configured.
+ */
+
+#define PWM_NODE    tcc1
+#define PWM_PINCTRL tcc1_pwm_default
+#define PWM_COMPAT  "microchip,tcc-g1-pwm"
+#include "mchp_pwm_api_support.dtsi"
+
+#undef PWM_NODE
+#undef PWM_PINCTRL
+#undef PWM_COMPAT
+#define PWM_NODE    tcc2
+#define PWM_PINCTRL tcc2_pwm_default
+#define PWM_COMPAT  "microchip,tcc-g1-pwm"
+#include "mchp_pwm_api_support.dtsi"
+
+#undef PWM_NODE
+#undef PWM_PINCTRL
+#undef PWM_COMPAT
+#define PWM_NODE    tcc3
+#define PWM_PINCTRL tcc3_pwm_default
+#define PWM_COMPAT  "microchip,tcc-g1-pwm"
+#include "mchp_pwm_api_support.dtsi"
+
+#undef PWM_NODE
+#undef PWM_PINCTRL
+#undef PWM_COMPAT
+#define PWM_NODE    tcc4
+#define PWM_PINCTRL tcc4_pwm_default
+#define PWM_COMPAT  "microchip,tcc-g1-pwm"
+#include "mchp_pwm_api_support.dtsi"
+
+#undef PWM_NODE
+#undef PWM_PINCTRL
+#undef PWM_COMPAT
+#define PWM_NODE    tcc0
+#define PWM_PINCTRL tcc0_pwm_default
+#define PWM_COMPAT  "microchip,tcc-g1-pwm"
+#include "mchp_pwm_api_support.dtsi"
+
+/ {
+	zephyr,user {
+		pwm-test-devs = <&tcc0>, <&tcc1>, <&tcc2>, <&tcc3>, <&tcc4>;
+		pwm-test-names = "tcc0", "tcc1", "tcc2", "tcc3", "tcc4";
+	};
+};
+
+/* tcc1 uses PA16 because its usual pin PA8 is used by tcc0 */
+&pinctrl {
+	tcc0_pwm_default: tcc0_pwm_default {
+		group1 {
+			pinmux = <PA8F_TCC0_WO0>;
+		};
+	};
+
+	tcc1_pwm_default: tcc1_pwm_default {
+		group1 {
+			pinmux = <PA16F_TCC1_WO0>;
+		};
+	};
+
+	tcc2_pwm_default: tcc2_pwm_default {
+		group1 {
+			pinmux = <PA14F_TCC2_WO0>;
+		};
+	};
+
+	tcc3_pwm_default: tcc3_pwm_default {
+		group1 {
+			pinmux = <PB17F_TCC3_WO1>;
+		};
+	};
+
+	tcc4_pwm_default: tcc4_pwm_default {
+		group1 {
+			pinmux = <PB14F_TCC4_WO0>;
+		};
+	};
+};

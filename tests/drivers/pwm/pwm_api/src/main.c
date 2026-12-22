@@ -9,14 +9,17 @@
 #include <zephyr/ztest.h>
 #include <zephyr/device.h>
 
-const struct device *get_pwm_device(void);
+size_t get_pwm_device_count(void);
+const struct device *get_pwm_device(size_t idx);
 
 static void *pwm_basic_setup(void)
 {
-	const struct device *dev = get_pwm_device();
+	for (size_t i = 0; i < get_pwm_device_count(); i++) {
+		const struct device *dev = get_pwm_device(i);
 
-	zassert_true(device_is_ready(dev), "PWM device is not ready");
-	k_object_access_grant(dev, k_current_get());
+		zassert_true(device_is_ready(dev), "PWM device is not ready");
+		k_object_access_grant(dev, k_current_get());
+	}
 
 	return NULL;
 }
