@@ -29,10 +29,26 @@
 #include <zephyr/kernel.h>
 #include <zephyr/ztest.h>
 
-#if DT_NODE_HAS_STATUS_OKAY(DT_ALIAS(pwm_test))
-#define PWM_DEV_NODE DT_ALIAS(pwm_test)
+/*
+ * By default the test runs on the single device selected by the "pwm-test"
+ * alias. A board overlay may instead set a "pwm-test-devs" phandle list in
+ * the zephyr,user node; the test cases then run on every listed device. An
+ * optional "pwm-test-names" string list gives the names printed for them.
+ */
+#if DT_NODE_HAS_PROP(DT_PATH(zephyr_user), pwm_test_devs)
+#define PWM_DEV_ELEM(node_id, prop, idx) \
+	DEVICE_DT_GET(DT_PHANDLE_BY_IDX(node_id, prop, idx))
+#define PWM_DEV_LIST \
+	DT_FOREACH_PROP_ELEM_SEP(DT_PATH(zephyr_user), pwm_test_devs, PWM_DEV_ELEM, (,))
+#define PWM_NAME_ELEM(node_id, prop, idx) DT_PROP_BY_IDX(node_id, prop, idx)
+#if DT_NODE_HAS_PROP(DT_PATH(zephyr_user), pwm_test_names)
+#define PWM_NAME_LIST \
+	DT_FOREACH_PROP_ELEM_SEP(DT_PATH(zephyr_user), pwm_test_names, PWM_NAME_ELEM, (,))
+#endif
+#elif DT_NODE_HAS_STATUS_OKAY(DT_ALIAS(pwm_test))
+#define PWM_DEV_LIST DEVICE_DT_GET(DT_ALIAS(pwm_test))
 #else
-#error "Test requires a pwm-test alias in DTS"
+#error "Test requires a pwm-test alias or a pwm-test-devs property in DTS"
 #endif
 
 #define DEFAULT_PERIOD_CYCLE CONFIG_DEFAULT_PERIOD_CYCLE
@@ -51,17 +67,36 @@ DEFINE_FFF_GLOBALS;
 #define UNIT_CYCLES	0
 #define UNIT_NSECS	1
 
-const struct device *get_pwm_device(void)
+static const struct device *const pwm_devs[] = { PWM_DEV_LIST };
+
+size_t get_pwm_device_count(void)
 {
-	return DEVICE_DT_GET(PWM_DEV_NODE);
+	return ARRAY_SIZE(pwm_devs);
 }
 
-static int test_task(uint32_t port, uint32_t period, uint32_t pulse, uint8_t unit)
+const struct device *get_pwm_device(size_t idx)
 {
-	TC_PRINT("[PWM]: %" PRIu8 ", [period]: %" PRIu32 ", [pulse]: %" PRIu32 "\n",
-		port, period, pulse);
+	return pwm_devs[idx];
+}
 
-	const struct device *pwm_dev = get_pwm_device();
+static const char *get_pwm_name(size_t idx)
+{
+#ifdef PWM_NAME_LIST
+	static const char *const pwm_names[] = { PWM_NAME_LIST };
+
+	if (idx < ARRAY_SIZE(pwm_names)) {
+		return pwm_names[idx];
+	}
+#endif
+	return pwm_devs[idx]->name;
+}
+
+static int test_task(size_t idx, uint32_t port, uint32_t period, uint32_t pulse, uint8_t unit)
+{
+	const struct device *pwm_dev = get_pwm_device(idx);
+
+	TC_PRINT("[%s] [PWM]: %" PRIu8 ", [period]: %" PRIu32 ", [pulse]: %" PRIu32 "\n",
+		get_pwm_name(idx), port, period, pulse);
 
 	if (!device_is_ready(pwm_dev)) {
 		TC_PRINT("PWM device is not ready\n");
@@ -87,53 +122,59 @@ static int test_task(uint32_t port, uint32_t period, uint32_t pulse, uint8_t uni
 
 ZTEST_USER(pwm_basic, test_pwm_nsec)
 {
-	/* Period : Pulse (2000000 : 1000000), unit (nsec). Voltage : 1.65V */
-	zassert_true(test_task(DEFAULT_PWM_PORT, DEFAULT_PERIOD_NSEC,
-				DEFAULT_PULSE_NSEC, UNIT_NSECS) == TC_PASS);
-	k_sleep(K_MSEC(1000));
+	for (size_t i = 0; i < get_pwm_device_count(); i++) {
+		/* Period : Pulse (2000000 : 1000000), unit (nsec). Voltage : 1.65V */
+		zassert_true(test_task(i, DEFAULT_PWM_PORT, DEFAULT_PERIOD_NSEC,
+				       DEFAULT_PULSE_NSEC, UNIT_NSECS) == TC_PASS);
+		k_sleep(K_MSEC(1000));
 
-	/* Period : Pulse (2000000 : 2000000), unit (nsec). Voltage : 3.3V */
-	zassert_true(test_task(DEFAULT_PWM_PORT, DEFAULT_PERIOD_NSEC,
-				DEFAULT_PERIOD_NSEC, UNIT_NSECS) == TC_PASS);
-	k_sleep(K_MSEC(1000));
+		/* Period : Pulse (2000000 : 2000000), unit (nsec). Voltage : 3.3V */
+		zassert_true(test_task(i, DEFAULT_PWM_PORT, DEFAULT_PERIOD_NSEC,
+				       DEFAULT_PERIOD_NSEC, UNIT_NSECS) == TC_PASS);
+		k_sleep(K_MSEC(1000));
 
-	/* Period : Pulse (2000000 : 0), unit (nsec). Voltage : 0V */
-	zassert_true(test_task(DEFAULT_PWM_PORT, DEFAULT_PERIOD_NSEC,
-				0, UNIT_NSECS) == TC_PASS);
-	k_sleep(K_MSEC(1000));
+		/* Period : Pulse (2000000 : 0), unit (nsec). Voltage : 0V */
+		zassert_true(test_task(i, DEFAULT_PWM_PORT, DEFAULT_PERIOD_NSEC,
+				       0, UNIT_NSECS) == TC_PASS);
+		k_sleep(K_MSEC(1000));
+	}
 }
 
 ZTEST_USER(pwm_basic, test_pwm_cycle)
 {
-	/* Period : Pulse (64000 : 32000), unit (cycle). Voltage : 1.65V */
-	zassert_true(test_task(DEFAULT_PWM_PORT, DEFAULT_PERIOD_CYCLE,
-				DEFAULT_PULSE_CYCLE, UNIT_CYCLES) == TC_PASS);
-	k_sleep(K_MSEC(1000));
+	for (size_t i = 0; i < get_pwm_device_count(); i++) {
+		/* Period : Pulse (64000 : 32000), unit (cycle). Voltage : 1.65V */
+		zassert_true(test_task(i, DEFAULT_PWM_PORT, DEFAULT_PERIOD_CYCLE,
+				       DEFAULT_PULSE_CYCLE, UNIT_CYCLES) == TC_PASS);
+		k_sleep(K_MSEC(1000));
 
-	/* Period : Pulse (64000 : 64000), unit (cycle). Voltage : 3.3V */
-	zassert_true(test_task(DEFAULT_PWM_PORT, DEFAULT_PERIOD_CYCLE,
-				DEFAULT_PERIOD_CYCLE, UNIT_CYCLES) == TC_PASS);
-	k_sleep(K_MSEC(1000));
+		/* Period : Pulse (64000 : 64000), unit (cycle). Voltage : 3.3V */
+		zassert_true(test_task(i, DEFAULT_PWM_PORT, DEFAULT_PERIOD_CYCLE,
+				       DEFAULT_PERIOD_CYCLE, UNIT_CYCLES) == TC_PASS);
+		k_sleep(K_MSEC(1000));
 
-	/* Period : Pulse (64000 : 0), unit (cycle). Voltage : 0V */
-	zassert_true(test_task(DEFAULT_PWM_PORT, DEFAULT_PERIOD_CYCLE,
-				0, UNIT_CYCLES) == TC_PASS);
-	k_sleep(K_MSEC(1000));
+		/* Period : Pulse (64000 : 0), unit (cycle). Voltage : 0V */
+		zassert_true(test_task(i, DEFAULT_PWM_PORT, DEFAULT_PERIOD_CYCLE,
+				       0, UNIT_CYCLES) == TC_PASS);
+		k_sleep(K_MSEC(1000));
+	}
 }
 
 #if (CONFIG_INVALID_PWM_PORT >= 0)
 ZTEST_USER(pwm_basic, test_pwm_invalid_port)
 {
-	const struct device *pwm_dev = get_pwm_device();
+	for (size_t i = 0; i < get_pwm_device_count(); i++) {
+		const struct device *pwm_dev = get_pwm_device(i);
 
-	TC_PRINT("[PWM]: %" PRIu8 ", [period]: %" PRIu32 ", [pulse]: %" PRIu32 "\n",
-		INVALID_PWM_PORT, DEFAULT_PERIOD_CYCLE, DEFAULT_PULSE_CYCLE);
+		TC_PRINT("[%s] [PWM]: %" PRIu8 ", [period]: %" PRIu32 ", [pulse]: %" PRIu32 "\n",
+			get_pwm_name(i), INVALID_PWM_PORT, DEFAULT_PERIOD_CYCLE,
+			DEFAULT_PULSE_CYCLE);
 
-	zassert_true(device_is_ready(pwm_dev), "PWM device is not ready");
+		zassert_true(device_is_ready(pwm_dev), "PWM device is not ready");
 
-	zassert_equal(pwm_set_cycles(pwm_dev, INVALID_PWM_PORT, DEFAULT_PERIOD_CYCLE,
-				     DEFAULT_PULSE_CYCLE, 0),
-		      -EINVAL, "Invalid PWM port\n");
-
+		zassert_equal(pwm_set_cycles(pwm_dev, INVALID_PWM_PORT, DEFAULT_PERIOD_CYCLE,
+					     DEFAULT_PULSE_CYCLE, 0),
+			      -EINVAL, "Invalid PWM port\n");
+	}
 }
 #endif

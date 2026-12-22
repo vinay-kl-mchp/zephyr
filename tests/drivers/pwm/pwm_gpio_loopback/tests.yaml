@@ -81,7 +81,6 @@ tests:
   drivers.pwm.gpio_loopback_tcc0.mchp:
     platform_allow:
       - pic32cx_sg61_cult
-      - pic32cx_sg41_cult
       - sam_e54_xpro
     extra_args:
       - FILE_SUFFIX=tcc0
@@ -89,10 +88,13 @@ tests:
   drivers.pwm.gpio_loopback_tcc1.mchp:
     platform_allow:
       - pic32cx_sg61_cult
-      - pic32cx_sg41_cult
       - sam_e54_xpro
     extra_args:
       - FILE_SUFFIX=tcc1
+
+  drivers.pwm.gpio_loopback_all.mchp:
+    platform_allow:
+      - pic32cx_sg41_cult
 
   drivers.pwm.gpio_loopback_tcc3.mchp:
     platform_allow:
@@ -103,7 +105,6 @@ tests:
   drivers.pwm.gpio_loopback_tcc4.mchp:
     platform_allow:
       - pic32cx_sg61_cult
-      - pic32cx_sg41_cult
       - sam_e54_xpro
     extra_args:
       - FILE_SUFFIX=tcc4

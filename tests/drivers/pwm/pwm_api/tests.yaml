@@ -89,7 +89,6 @@ tests:
     platform_allow:
       - sam_e54_xpro
       - pic32cx_sg61_cult
-      - pic32cx_sg41_cult
     extra_args:
       - FILE_SUFFIX=tcc0
     filter: dt_alias_exists("pwm-test")
@@ -160,7 +159,6 @@ tests:
   drivers.pwm.mchp_tc5:
     platform_allow:
       - sam_e54_xpro
-      - pic32cx_sg41_cult
       - pic32cx_sg61_cult
       - pic32cm_jh01_cpro
     extra_args:
@@ -179,6 +177,10 @@ tests:
       - pic32cx_sg61_cult
     extra_args:
       - FILE_SUFFIX=tc7
+    filter: dt_alias_exists("pwm-test")
+  drivers.pwm.mchp_all:
+    platform_allow:
+      - pic32cx_sg41_cult
     filter: dt_alias_exists("pwm-test")
   drivers.pwm.s32k5xxcvb_s32k566_ftm:
     tags:
